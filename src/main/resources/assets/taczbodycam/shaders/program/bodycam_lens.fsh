@@ -15,12 +15,16 @@ vec2 barrelDistort(vec2 uv, float k) {
     float aspect = OutSize.x / OutSize.y;
     centered.x *= aspect;
 
+    // Точная компенсация масштаба по углам экрана (без черных полос)
+    vec2 corner = vec2(aspect, 1.0);
+    float maxR2 = dot(corner, corner);
+    float maxR4 = maxR2 * maxR2;
+    float zoom = 1.0 + k * maxR2 + (k * 0.25) * maxR4;
+
     float r2 = dot(centered, centered);
     float r4 = r2 * r2;
-    float f = 1.0 + k * r2 + (k * 0.35) * r4;
+    float f = 1.0 + k * r2 + (k * 0.25) * r4;
 
-    // Компенсация масштаба, чтобы углы не уходили в черноту
-    float zoom = 1.0 + k * 0.65;
     vec2 distorted = (centered * f) / zoom;
     distorted.x /= aspect;
 
@@ -32,34 +36,29 @@ float hash(vec2 p) {
 }
 
 void main() {
-    vec2 baseUV = barrelDistort(texCoord, Distortion);
-
-    if (baseUV.x < 0.0 || baseUV.x > 1.0 || baseUV.y < 0.0 || baseUV.y > 1.0) {
-        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
-        return;
-    }
+    vec2 baseUV = clamp(barrelDistort(texCoord, Distortion), 0.001, 0.999);
 
     vec2 fromCenter = texCoord - 0.5;
     float distSq = dot(fromCenter, fromCenter);
 
-    // Хроматическая аберрация усиливается к краям линзы
-    vec2 caOffset = fromCenter * distSq * ChromaticAberration * 8.0;
+    // Хроматическая аберрация по краям линзы
+    vec2 caOffset = fromCenter * distSq * ChromaticAberration * 10.0;
     float r = texture(DiffuseSampler, clamp(baseUV + caOffset, 0.001, 0.999)).r;
-    float g = texture(DiffuseSampler, clamp(baseUV, 0.001, 0.999)).g;
+    float g = texture(DiffuseSampler, baseUV).g;
     float b = texture(DiffuseSampler, clamp(baseUV - caOffset, 0.001, 0.999)).b;
 
     vec3 color = vec3(r, g, b);
 
-    // Легкий шум сенсора камеры (ISO grain)
-    float grain = (hash(texCoord * OutSize + fract(Time) * 100.0) - 0.5) * 0.025;
+    // Зерно матрицы (ISO)
+    float grain = (hash(texCoord * OutSize + fract(Time) * 100.0) - 0.5) * 0.022;
     color += grain;
 
-    // Виньетка объектива
-    float vignette = smoothstep(0.95, 0.25, length(fromCenter * vec2(1.15, 1.0)));
+    // Мягкая оптическая виньетка по углам
+    float vignette = smoothstep(1.15, 0.35, length(fromCenter * vec2(1.2, 1.0)));
     color *= mix(1.0 - VignetteStrength, 1.0, vignette);
 
-    // Легкий холодный контраст экшн-камеры
-    color = mix(color, smoothstep(0.02, 0.98, color), 0.18);
+    // Контраст экшн-камеры
+    color = mix(color, smoothstep(0.02, 0.98, color), 0.16);
 
     fragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
 }
