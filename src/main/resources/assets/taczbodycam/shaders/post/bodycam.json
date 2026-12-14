@@ -1,0 +1,23 @@
+{
+  "targets": [
+    "swap"
+  ],
+  "passes": [
+    {
+      "name": "taczbodycam:bodycam_lens",
+      "intarget": "minecraft:main",
+      "outtarget": "swap",
+      "uniforms": [
+        { "name": "Distortion", "type": "float", "count": 1, "values": [ 0.24 ] },
+        { "name": "ChromaticAberration", "type": "float", "count": 1, "values": [ 0.0035 ] },
+        { "name": "VignetteStrength", "type": "float", "count": 1, "values": [ 0.42 ] },
+        { "name": "Time", "type": "float", "count": 1, "values": [ 0.0 ] }
+      ]
+    },
+    {
+      "name": "blit",
+      "intarget": "swap",
+      "outtarget": "minecraft:main"
+    }
+  ]
+}
